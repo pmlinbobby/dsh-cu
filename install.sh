@@ -12,7 +12,13 @@ exec python3 "$SRC/monitor.py" "\$@"
 WRAP
 chmod 755 "$DEST/cu-monitor"
 
-echo "已安装到 $DEST：cu, cu-monitor"
+cat > "$DEST/dsh-cu-mcp" <<WRAP
+#!/bin/bash
+exec python3 "$SRC/mcp_server.py" "\$@"
+WRAP
+chmod 755 "$DEST/dsh-cu-mcp"
+
+echo "已安装到 $DEST：cu, cu-monitor, dsh-cu-mcp"
 echo
 echo "下一步（只做一次）："
 echo "  系统设置 → 隐私与安全性 → 辅助功能  → 勾选你的终端 / DeepSeek Harness"
