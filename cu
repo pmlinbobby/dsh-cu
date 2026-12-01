@@ -305,10 +305,11 @@ def find_element(el, text, depth=0, maxdepth=18, best=None):
     title = _cstr(attr(el, 'AXTitle')) or _cstr(attr(el, 'AXDescription'))
     t = title.lower()
     want = text.lower()
+    actionable = role.startswith('AXButton') or role.startswith('AXMenuItem')
     if t:
-        if role.startswith('AXButton') and t == want:
+        if actionable and t == want:
             return el
-        if role.startswith('AXButton') and want in t and best is None:
+        if actionable and want in t and best is None:
             best = el
     kids = attr(el, 'AXChildren')
     if kids:
