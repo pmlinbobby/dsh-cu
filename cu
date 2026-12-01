@@ -327,6 +327,55 @@ def find_element(el, text, depth=0, maxdepth=18, best=None):
     return best
 
 
+
+def ax_windows(pid):
+    app = AS.AXUIElementCreateApplication(pid)
+    arr = attr(app, 'AXWindows')
+    out = []
+    if arr:
+        try:
+            n = CF.CFArrayGetCount(arr)
+        except Exception:
+            return out
+        for i in range(n):
+            w = CF.CFArrayGetValueAtIndex(arr, i)
+            if w:
+                out.append(w)
+    return out
+
+
+def find_subrole(el, subrole, depth=0, maxdepth=8):
+    if depth > maxdepth:
+        return None
+    if (_cstr(attr(el, 'AXSubrole')) or '') == subrole:
+        return el
+    kids = attr(el, 'AXChildren')
+    if kids:
+        try:
+            n = CF.CFArrayGetCount(kids)
+        except Exception:
+            return None
+        for i in range(min(n, 100)):
+            c = CF.CFArrayGetValueAtIndex(kids, i)
+            if c:
+                r = find_subrole(c, subrole, depth + 1, maxdepth)
+                if r:
+                    return r
+    return None
+
+
+def ax_close(pid):
+    # 优先点窗口自己的红色关闭按钮；找不到再退到菜单「关闭」
+    for w in ax_windows(pid):
+        btn = find_subrole(w, 'AXCloseButton')
+        if btn:
+            rc = AS.AXUIElementPerformAction(btn, _s('AXPress'))
+            log(action='axclose', pid=pid, rc=rc)
+            return rc
+    ax_press('关闭', pid)
+    log(action='axclose-menu', pid=pid)
+    return 0
+
 def ax_press(text, pid):
     app_el = AS.AXUIElementCreateApplication(pid)
     el = find_element(app_el, text)
@@ -404,6 +453,12 @@ def main(argv):
         if not app:
             raise SystemExit('ax 需要 --app')
         print('\n'.join(ax_tree(pid, depth)))
+    elif cmd == 'close':
+        if not app:
+            raise SystemExit('close 需要 --app')
+        rc = ax_close(pid)
+        print('close rc =', rc)
+        notify(app=appname, pid=pid)
     elif cmd == 'press':
         if not app:
             raise SystemExit('press 需要 --app')

@@ -51,6 +51,9 @@ cu click 640 480 --app Antigravity
 cu press "Yes, allow this conversation" --app Antigravity
 cu press "7" --app 计算器
 
+# 关窗口（不是退应用）
+cu close --app ChatGPT
+
 # 后台打字
 cu type "只读，不要编辑文档" --app Antigravity
 
