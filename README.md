@@ -89,7 +89,7 @@ python3 monitor.py --port 8899 --app Antigravity
 
 - [x] 后台点击 / AX 按名字点 / 按窗口抓帧
 - [x] 浏览器版小监控窗
-- [ ] DSH 面板里的原生小窗（client plugin）
+- [x] DSH 面板里的原生小窗（client plugin `plugin/cu-panel`）
 - [ ] 打包成 `DSH Computer Use.app`（独立 TCC 条目）
 - [ ] 视觉定位：截图 + OCR，按文字点
 - [ ] Windows / Linux 后端
