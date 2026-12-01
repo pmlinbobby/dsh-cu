@@ -1,0 +1,3 @@
+- insert:
+    - id: cu-panel
+      name: '@local/cu-panel'

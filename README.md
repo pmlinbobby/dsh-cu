@@ -97,3 +97,24 @@ python3 monitor.py --port 8899 --app Antigravity
 ## License
 
 MIT
+
+## 应用内小窗（in-app panel）
+
+`plugin/cu-panel` 是一个 DSH client 插件：把监控小窗挂在 **DSH 界面右上角**，
+只在 `cu` 正在操作时出现，空闲 8 秒自动消失。不是桌面浮窗，不挡别的 app。
+
+安装（把插件链进 DSH profile）：
+
+```bash
+# 1) 链接插件目录（路径改成你的 clone 位置）
+ln -s "$PWD/plugin/cu-panel" ~/.dsh/profiles/desktop/node_modules/@local/cu-panel
+
+# 2) profile package.json 里加两行
+#    dependencies:  "@local/cu-panel": "link:<你的 clone 路径>/plugin/cu-panel"
+#    dsh.profile.bundles: 追加 "@local/cu-panel"
+
+# 3) 重启 DSH（界面右上角出现小窗）
+```
+
+面板从本地服务取数：`GET /status`（是否在操作）、`GET /frame?wid=`（画面帧）。
+`cu` 每次动作都会写状态并自动拉起这个服务，所以不需要你手动开。

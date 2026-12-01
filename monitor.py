@@ -9,7 +9,7 @@
 原理：CGWindowList 找出窗口 id → screencapture -l <id> 按窗口抓（被挡住也能抓）
       → 浏览器里 <img> 每 700ms 拉一次新帧。目标窗口完全不受影响。
 """
-import argparse, ctypes, json, subprocess, sys, tempfile, time
+import argparse, ctypes, json, os, subprocess, sys, tempfile, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
@@ -61,6 +61,18 @@ def list_windows():
         if wid:
             out.append({'id': wid, 'app': owner, 'title': title})
     return out
+
+
+STATE = '/tmp/cu-watch/state.json'
+IDLE_SECONDS = 8.0
+
+
+def read_state():
+    try:
+        with open(STATE, encoding='utf-8') as f:
+            return json.load(f)
+    except Exception:
+        return {}
 
 
 _cache = {'t': 0.0, 'wid': None, 'bytes': b''}
@@ -146,6 +158,10 @@ class H(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
+    def _cors(self):
+        self.send_header('Access-Control-Allow-Origin', '*')
+        self.send_header('Access-Control-Allow-Headers', '*')
+
     def do_GET(self):
         u = urlparse(self.path)
         q = parse_qs(u.query)
@@ -153,6 +169,7 @@ class H(BaseHTTPRequestHandler):
             body = PAGE.encode()
             self.send_response(200)
             self.send_header('Content-Type', 'text/html; charset=utf-8')
+            self._cors()
             self.send_header('Content-Length', str(len(body)))
             self.end_headers()
             self.wfile.write(body)
@@ -160,15 +177,38 @@ class H(BaseHTTPRequestHandler):
             body = json.dumps(list_windows()).encode()
             self.send_response(200)
             self.send_header('Content-Type', 'application/json')
+            self._cors()
+            self.send_header('Content-Length', str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+        elif u.path == '/status':
+            st = read_state()
+            age = time.time() - float(st.get('ts') or 0)
+            body = json.dumps({
+                'ok': True,
+                'active': age < IDLE_SECONDS,
+                'age': round(age, 1),
+                'app': st.get('app', ''),
+                'wid': st.get('wid'),
+                'title': st.get('title', ''),
+            }).encode()
+            self.send_response(200)
+            self.send_header('Content-Type', 'application/json')
+            self._cors()
+            self.send_header('Cache-Control', 'no-store')
             self.send_header('Content-Length', str(len(body)))
             self.end_headers()
             self.wfile.write(body)
         elif u.path == '/frame':
-            wid = int(q.get('wid', ['0'])[0])
+            raw = q.get('wid', [None])[0]
+            if not raw or raw == '0':
+                raw = str(read_state().get('wid') or 0)
+            wid = int(raw)
             data = frame(wid) if wid else b''
             self.send_response(200 if data else 404)
             self.send_header('Content-Type', 'image/jpeg')
             self.send_header('Cache-Control', 'no-store')
+            self._cors()
             self.send_header('Content-Length', str(len(data)))
             self.end_headers()
             self.wfile.write(data)

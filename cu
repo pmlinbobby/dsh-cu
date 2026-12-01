@@ -75,6 +75,9 @@ CG.CGEventGetLocation.restype = CGPoint
 CG.CGEventGetLocation.argtypes = [ctypes.c_void_p]
 
 LOG = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'log.jsonl')
+STATE = '/tmp/cu-watch/state.json'
+MONITOR_PORT = int(os.environ.get('DSH_CU_PORT', '8899'))
+HERE = os.path.dirname(os.path.abspath(__file__))
 MOUSE = {'leftDown': 1, 'leftUp': 2, 'rightDown': 3, 'rightUp': 4, 'move': 5, 'drag': 6}
 KEYS = {
     'enter': 36, 'return': 36, 'tab': 48, 'space': 49, 'esc': 53, 'escape': 53,
@@ -112,6 +115,48 @@ def log(**kw):
     try:
         with open(LOG, 'a', encoding='utf-8') as f:
             f.write(json.dumps(kw, ensure_ascii=False) + '\n')
+    except Exception:
+        pass
+
+
+def ensure_monitor():
+    # 保证本地监控服务在跑（面板靠它拿状态和帧）
+    import socket
+    try:
+        with socket.create_connection(('127.0.0.1', MONITOR_PORT), timeout=0.2):
+            return
+    except OSError:
+        pass
+    try:
+        subprocess.Popen(
+            [sys.executable, os.path.join(HERE, 'monitor.py'), '--port', str(MONITOR_PORT)],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+    except Exception:
+        pass
+
+
+def notify(app=None, pid=None, title=''):
+    """告诉面板：CU 正在操作哪个窗口（写状态文件 + 确保服务在跑）。"""
+    os.makedirs('/tmp/cu-watch', exist_ok=True)
+    wid = None
+    if pid is not None:
+        for w in windows():
+            if w['pid'] == int(pid):
+                wid = w['id']
+                title = w['title'] or title
+                break
+    st = {'ts': time.time(), 'app': app or '', 'pid': pid, 'wid': wid, 'title': title}
+    try:
+        with open(STATE, 'w', encoding='utf-8') as f:
+            json.dump(st, f, ensure_ascii=False)
+    except Exception:
+        pass
+    ensure_monitor()
+    try:
+        subprocess.run(['screencapture', '-l', str(wid), '-x', '-t', 'jpg', '-o',
+                        '/tmp/cu-watch/frame.png'], capture_output=True, timeout=3)
     except Exception:
         pass
 
@@ -206,6 +251,7 @@ def shot(path='/tmp/cu-shot.png', app=None):
         wid = cands[0]['id']
         subprocess.run(['screencapture', '-l', str(wid), '-x', '-t', 'png', '-o', path], check=True)
         log(action='shot', path=path, window=wid, app=name)
+        notify(app=name, pid=pid)
     else:
         subprocess.run(['screencapture', '-x', '-t', 'png', path], check=True)
         log(action='shot', path=path)
@@ -307,8 +353,9 @@ def main(argv):
         return 0
     cmd, rest = args[0], args[1:]
     pid = None
+    appname = app
     if app and cmd not in ('apps', 'windows', 'pos'):
-        pid, _ = pid_of(app)
+        pid, appname = pid_of(app)
 
     if cmd == 'apps':
         seen = {}
@@ -363,6 +410,8 @@ def main(argv):
     else:
         print(__doc__)
         return 2
+    if cmd in ('click', 'dclick', 'type', 'key', 'scroll', 'drag', 'press'):
+        notify(app=appname, pid=pid)
     return 0
 
 
